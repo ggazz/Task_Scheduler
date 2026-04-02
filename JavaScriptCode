@@ -1,0 +1,163 @@
+document.addEventListener('DOMContentLoaded', () => {
+    const taskInput = document.getElementById('taskInput');
+    const addTaskBtn = document.getElementById('addTaskBtn');
+    const taskList = document.getElementById('taskList');
+    const filterButtons = document.querySelectorAll('.filter-btn');
+    const body = document.body;
+
+    // --- Бонус: Темная тема ---
+    const toggleThemeBtn = document.createElement('button');
+    toggleThemeBtn.textContent = '🌙'; // Можно заменить на <i class="fas fa-moon"></i> если подключена библиотека иконок
+    toggleThemeBtn.id = 'themeToggleBtn';
+    toggleThemeBtn.classList.add('theme-toggle'); // Добавьте стиль для этой кнопки в CSS
+    document.querySelector('.container').prepend(toggleThemeBtn); // Помещаем кнопку вверху контейнера
+
+    toggleThemeBtn.addEventListener('click', () => {
+        body.classList.toggle('dark-theme');
+        // Можно сохранить тему в localStorage
+        localStorage.setItem('theme', body.classList.contains('dark-theme') ? 'dark' : 'light');
+    });
+
+    // Загрузка темы из localStorage при старте
+    const savedTheme = localStorage.getItem('theme');
+    if (savedTheme === 'dark') {
+        body.classList.add('dark-theme');
+    }
+    // --- Конец: Темная тема ---
+
+
+    // --- Бонус: Сохранение в LocalStorage ---
+    let tasks = []; // Массив для хранения задач
+
+    // Функция для сохранения задач в LocalStorage
+    const saveTasks = () => {
+        localStorage.setItem('tasks', JSON.stringify(tasks));
+    };
+
+    // Функция для загрузки задач из LocalStorage
+    const loadTasks = () => {
+        const storedTasks = localStorage.getItem('tasks');
+        if (storedTasks) {
+            tasks = JSON.parse(storedTasks);
+            renderTasks(); // Отображаем загруженные задачи
+        }
+    };
+    // --- Конец: Сохранение ---
+
+
+    // Функция для рендеринга (отображения) задач
+    const renderTasks = (filter = 'all') => {
+        taskList.innerHTML = ''; // Очищаем текущий список
+
+        tasks.forEach((task, index) => {
+            // Применяем фильтр
+            if (filter === 'completed' && !task.completed ||
+                filter === 'active' && task.completed) {
+                return; // Пропускаем эту задачу, если она не соответствует фильтру
+            }
+
+            const listItem = document.createElement('li');
+            listItem.textContent = task.text;
+            listItem.dataset.index = index; // Сохраняем индекс для легкого доступа
+
+            if (task.completed) {
+                listItem.classList.add('completed');
+            }
+
+            // Создаем кнопки действий
+            const actionsDiv = document.createElement('div');
+            actionsDiv.classList.add('task-actions');
+
+            // Кнопка "Выполнено"
+            const completeBtn = document.createElement('button');
+            completeBtn.innerHTML = task.completed ? '✔' : '⚪'; // Или '✓'/'○'
+            completeBtn.classList.add('complete-btn');
+            completeBtn.addEventListener('click', () => toggleComplete(index));
+
+            // Кнопка "Удалить"
+            const deleteBtn = document.createElement('button');
+            deleteBtn.innerHTML = '✖'; // Или <i class="fas fa-trash-alt"></i>
+            deleteBtn.classList.add('delete-btn');
+            deleteBtn.addEventListener('click', () => deleteTask(index));
+
+            actionsDiv.appendChild(completeBtn);
+            actionsDiv.appendChild(deleteBtn);
+            listItem.appendChild(actionsDiv);
+
+            taskList.appendChild(listItem);
+        });
+
+        // Обновляем активный класс кнопки фильтра
+        filterButtons.forEach(button => {
+            if (button.dataset.filter === filter) {
+                button.classList.add('active');
+            } else {
+                button.classList.remove('active');
+            }
+        });
+    };
+
+    // Функция добавления задачи
+    const addTask = () => {
+        const taskText = taskInput.value.trim(); // .trim() убирает пробелы по краям
+
+        if (taskText !== '') {
+            tasks.push({ text: taskText, completed: false }); // Добавляем новую задачу
+            taskInput.value = ''; // Очищаем поле ввода
+            saveTasks(); // Сохраняем в LocalStorage
+            renderTasks(); // Перерисовываем список
+            taskInput.focus(); // Фокусируемся на поле ввода для удобства
+        }
+    };
+
+    // Функция удаления задачи
+    const deleteTask = (indexToDelete) => {
+        const listItem = taskList.querySelector(`li[data-index="${indexToDelete}"]`);
+        if (listItem) {
+            listItem.classList.add('fade-out'); // Добавляем класс для анимации
+
+            listItem.addEventListener('transitionend', () => { // Ждем окончания анимации
+                tasks.splice(indexToDelete, 1); // Удаляем задачу из массива
+                saveTasks(); // Сохраняем
+                renderTasks(); // Перерисовываем список (без удаленной задачи)
+            });
+        } else { // Если задачи уже нет (например, из-за фильтрации), просто удаляем из массива
+            tasks.splice(indexToDelete, 1);
+            saveTasks();
+            renderTasks();
+        }
+    };
+
+    // Функция переключения статуса "выполнено"
+    const toggleComplete = (indexToToggle) => {
+        if (tasks[indexToToggle]) {
+            tasks[indexToToggle].completed = !tasks[indexToToggle].completed; // Инвертируем статус
+            saveTasks(); // Сохраняем
+            renderTasks(); // Перерисовываем список
+        }
+    };
+
+    // --- Обработчики событий ---
+
+    // Добавление задачи по кнопке
+    addTaskBtn.addEventListener('click', addTask);
+
+    // Добавление задачи по нажатию Enter в поле ввода
+    taskInput.addEventListener('keypress', (event) => {
+        if (event.key === 'Enter') {
+            addTask();
+        }
+    });
+
+    // Обработчики для кнопок фильтра
+    filterButtons.forEach(button => {
+        button.addEventListener('click', () => {
+            const filter = button.dataset.filter;
+            renderTasks(filter);
+        });
+    });
+
+    // --- Инициализация ---
+    loadTasks(); // Загружаем задачи из LocalStorage при старте
+    renderTasks(); // Первоначальный рендеринг (без фильтра, т.е. все)
+});
